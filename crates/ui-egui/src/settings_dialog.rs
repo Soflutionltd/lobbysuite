@@ -466,11 +466,7 @@ impl LauncherUi {
                 }
             }
             let allowed = agents.apps.iter().filter(|a| a.enabled).count();
-            ui.label(
-                RichText::new(tl!("Apps agents can reach: {count}").replace("{count}", &allowed.to_string()))
-                    .size(12.0)
-                    .color(t.muted),
-            );
+            ui.label(RichText::new(tl!("Apps agents can reach: {count}").replace("{count}", &allowed.to_string())).size(12.0).color(t.muted));
             if !agents.enabled {
                 return;
             }

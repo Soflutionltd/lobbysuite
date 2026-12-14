@@ -4,8 +4,7 @@
 //! tool call ([`switched_on`]), so turning the switch off stops a gateway a client already runs.
 
 pub use craft_ai_agents::{
-    APPS_FILE, AppAccess, AppEntry, DIR_ENV, Found, KNOWN_APPS, MAX_APPS, agents_dir as mcp_dir,
-    known_name, load, parse, switched_on, valid_id,
+    APPS_FILE, AppAccess, AppEntry, DIR_ENV, Found, KNOWN_APPS, MAX_APPS, agents_dir as mcp_dir, known_name, load, parse, switched_on, valid_id,
 };
 
 /// The apps to offer: the launcher's list, or none while agents are turned off. The second value

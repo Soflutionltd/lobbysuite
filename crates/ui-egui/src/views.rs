@@ -1124,8 +1124,11 @@ impl LauncherUi {
     fn pin_toggle_button(&mut self, ui: &mut Ui, entry: &AppEntry) {
         let id = entry.app.id;
         let pinned = self.settings.is_pinned(id);
-        let tip =
-            if pinned { fmt(tl!("Unpin {name}"), &[("name", entry.app.display_name)]) } else { fmt(tl!("Pin {name} to top"), &[("name", entry.app.display_name)]) };
+        let tip = if pinned {
+            fmt(tl!("Unpin {name}"), &[("name", entry.app.display_name)])
+        } else {
+            fmt(tl!("Pin {name} to top"), &[("name", entry.app.display_name)])
+        };
         if widgets::pin_button(ui, pinned, &tip).clicked() {
             if pinned {
                 self.settings.unpin_app(id);

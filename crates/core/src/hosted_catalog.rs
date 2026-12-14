@@ -187,10 +187,7 @@ impl VerifiedCatalog {
                     features: Box::leak(
                         page.features
                             .into_iter()
-                            .map(|f| Feature {
-                                title: intern(lobby_brand::rebrand_copy(&f.title)),
-                                text: intern(lobby_brand::rebrand_copy(&f.text)),
-                            })
+                            .map(|f| Feature { title: intern(lobby_brand::rebrand_copy(&f.title)), text: intern(lobby_brand::rebrand_copy(&f.text)) })
                             .collect::<Vec<_>>()
                             .into_boxed_slice(),
                     ),
@@ -205,6 +202,8 @@ impl VerifiedCatalog {
             }
             // A pinned app keeps its compiled repos, whichever of them the website names.
             let pinned = SUITE.iter().find(|a| a.id == record.id);
+            // A fork keeps the compiled identity the website does not know about.
+            let fork = pinned.filter(|a| lobby_brand::soflution_fork(a.id, std::env::consts::OS).is_some());
             let display_name = lobby_brand::display_name(&record.id, &record.name);
             apps.push(CraftApp {
                 repo: pinned.map_or_else(|| intern(record.repo), |a| a.repo),
@@ -220,12 +219,12 @@ impl VerifiedCatalog {
                 former_names: intern_list(record.former_names),
                 former_bundles: intern_list(record.former_bundles),
                 mac_bundle_name: record.mac_bundle_name.map(intern),
-                kind: if record.kind == "official" { AppKind::Official } else { AppKind::Community },
-                publisher: intern(record.publisher),
+                kind: fork.map_or(if record.kind == "official" { AppKind::Official } else { AppKind::Community }, |a| a.kind),
+                publisher: fork.map_or_else(|| intern(record.publisher), |a| a.publisher),
                 msi_publisher: record.msi_publisher.map(intern),
                 bundle: record.bundle.map(intern),
-                site: record.site.map(intern),
-                mac_team: record.mac_team.map(intern),
+                site: fork.map_or_else(|| record.site.map(intern), |a| a.site),
+                mac_team: fork.map_or_else(|| record.mac_team.map(intern), |a| a.mac_team),
             });
         }
         for app in &SUITE {
@@ -299,16 +298,27 @@ fn valid_record(r: &Record) -> bool {
     // A signature cannot expand the compiled community allowlist or change existing install
     // identities. These checks keep native detection/uninstall and publisher verification pinned.
     if let Some(pinned) = SUITE.iter().find(|a| a.id == r.id) {
-        // The website may still list the repo under its former name until it catches up.
-        if (r.repo != pinned.repo && Some(r.repo.as_str()) != pinned.former_repo)
-            || (r.kind == "official") != (pinned.kind == AppKind::Official)
-            || r.publisher != pinned.publisher
+        // A Soflution fork is compiled with its own repo, kind, publisher and team; the website
+        // still lists the upstream app, which must then match the upstream identity instead.
+        let forked = lobby_brand::soflution_fork(&r.id, std::env::consts::OS).is_some();
+        let source_differs = if forked {
+            r.repo != format!("storytold/{}", r.id)
+                || r.kind != "official"
+                || r.publisher != "ArtCraft"
+                || r.mac_team.as_deref() != Some(ARTCRAFT_TEAM_ID)
+        } else {
+            // The website may still list the repo under its former name until it catches up.
+            (r.repo != pinned.repo && Some(r.repo.as_str()) != pinned.former_repo)
+                || (r.kind == "official") != (pinned.kind == AppKind::Official)
+                || r.publisher != pinned.publisher
+                || r.mac_team.as_deref() != pinned.mac_team
+        };
+        if source_differs
             || r.msi_publisher.as_deref() != pinned.msi_publisher
             || bundle != pinned.bundle_id()
             || r.former_ids != pinned.former_ids
             || r.former_names != pinned.former_names
             || r.former_bundles != pinned.former_bundles
-            || r.mac_team.as_deref() != pinned.mac_team
             || r.mac_bundle_name.as_deref().unwrap_or(&r.name) != pinned.mac_bundle_name()
             || r.name != pinned.name
         {
@@ -397,6 +407,11 @@ mod tests {
         assert_eq!(catalog.rejected_entries, 0);
         for record in &catalog.records {
             let bundled = SUITE.iter().find(|app| app.id == record.id).unwrap();
+            if lobby_brand::soflution_fork(&record.id, std::env::consts::OS).is_some() {
+                // The website lists the upstream app; the compiled entry is the fork.
+                assert_eq!(record.repo, format!("storytold/{}", record.id));
+                continue;
+            }
             assert!(record.repo == bundled.repo || Some(record.repo.as_str()) == bundled.former_repo, "{}", record.id);
         }
     }

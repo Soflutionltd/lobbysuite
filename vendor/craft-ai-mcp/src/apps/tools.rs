@@ -5,9 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::search::{DEFAULT_LIMIT, MAX_LIMIT};
-use super::{
-    CALL_TOOL, DEFAULT_CALL_TIMEOUT, DESCRIBE_TOOL, FIND_TOOLS, Hub, LIST_APPS, MAX_CALL_TIMEOUT,
-};
+use super::{CALL_TOOL, DEFAULT_CALL_TIMEOUT, DESCRIBE_TOOL, FIND_TOOLS, Hub, LIST_APPS, MAX_CALL_TIMEOUT};
 
 /// The definitions `tools/list` adds for the gateway. Kept short: they are what every agent loads.
 pub fn definitions() -> Vec<Value> {
@@ -64,10 +62,7 @@ pub fn error_result(message: &str) -> Value {
 }
 
 fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
-    args.get(key)
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| format!("`{key}` is required and must be a string"))
+    args.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| format!("`{key}` is required and must be a string"))
 }
 
 /// Run gateway tool `name`. `None` when `name` is not one of the gateway's tools.
@@ -105,10 +100,7 @@ fn find(hub: &Hub, args: &Value) -> Result<Value, String> {
     };
     let limit = match args.get("limit") {
         None | Some(Value::Null) => DEFAULT_LIMIT,
-        Some(v) => v
-            .as_u64()
-            .map(|n| usize::try_from(n).unwrap_or(MAX_LIMIT))
-            .ok_or("`limit` must be a positive whole number")?,
+        Some(v) => v.as_u64().map(|n| usize::try_from(n).unwrap_or(MAX_LIMIT)).ok_or("`limit` must be a positive whole number")?,
     };
     hub.find_tools(query, app, limit).map(|v| text_result(&v))
 }
@@ -124,10 +116,7 @@ fn call_tool(hub: &Hub, args: &Value) -> Result<Value, String> {
     let timeout = match args.get("timeoutSeconds") {
         None | Some(Value::Null) => DEFAULT_CALL_TIMEOUT,
         Some(v) => {
-            let secs = v
-                .as_u64()
-                .filter(|s| *s >= 1)
-                .ok_or("`timeoutSeconds` must be a whole number of seconds, at least 1")?;
+            let secs = v.as_u64().filter(|s| *s >= 1).ok_or("`timeoutSeconds` must be a whole number of seconds, at least 1")?;
             Duration::from_secs(secs).min(MAX_CALL_TIMEOUT)
         }
     };

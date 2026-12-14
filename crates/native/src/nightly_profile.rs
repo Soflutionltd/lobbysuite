@@ -949,7 +949,12 @@ mod tests {
             assert_eq!(found.len(), 1, "{} on {} {} has exactly one derived adapter", adapter.app, adapter.os_str(), adapter.arch_str());
             matched[found[0].0] = true;
         }
-        assert!(matched.iter().all(|matched| *matched), "every registry target is matched by a derived adapter");
+        // An app Lobby Suite installs from a Soflution fork on this system has no Nightly adapter here.
+        let forked = |app: &str| artcraft_launcher_core::lobby_brand::soflution_fork(app, std::env::consts::OS).is_some();
+        assert!(
+            matched.iter().zip(&targets).all(|(matched, target)| *matched || forked(&target.app)),
+            "every registry target is matched by a derived adapter"
+        );
     }
 
     /// The persisted Nightly scheduling key contains `{adapter:?}`: PhotoCraft's three names may
@@ -1008,17 +1013,23 @@ mod tests {
         assert_eq!(format!("{ca_mac:?}"), "CraftAnythingMacV1");
 
         let pdf = CraftApp::by_id("pdfcraft").unwrap();
-        let pdf_linux = for_app(pdf, linux).unwrap();
-        assert_eq!(pdf_linux.display(), "PdfCraft");
-        assert_eq!(pdf_linux.package_id(), "ai.storyteller.pdfcraft.nightly");
-        assert_eq!(pdf_linux.flatpak_id(), "ai.storyteller.pdfcraft.nightly");
-        assert_eq!(pdf_linux.executable(), Path::new("pdfcraft"));
-        assert_eq!(pdf_linux.binary(), Some(PathBuf::from("pdfcraft-bin")));
-        assert_eq!(format!("{pdf_linux:?}"), "PdfCraftLinuxV1");
+        // Where Lobby Suite installs Soflution's fork, PdfCraft is a community app with no Nightly.
+        if artcraft_launcher_core::lobby_brand::soflution_fork("pdfcraft", std::env::consts::OS).is_some() {
+            assert!(for_app(pdf, linux).is_err());
+            assert!(for_app(pdf, mac).is_err());
+        } else {
+            let pdf_linux = for_app(pdf, linux).unwrap();
+            assert_eq!(pdf_linux.display(), "PdfCraft");
+            assert_eq!(pdf_linux.package_id(), "ai.storyteller.pdfcraft.nightly");
+            assert_eq!(pdf_linux.flatpak_id(), "ai.storyteller.pdfcraft.nightly");
+            assert_eq!(pdf_linux.executable(), Path::new("pdfcraft"));
+            assert_eq!(pdf_linux.binary(), Some(PathBuf::from("pdfcraft-bin")));
+            assert_eq!(format!("{pdf_linux:?}"), "PdfCraftLinuxV1");
 
-        let pdf_mac = for_app(pdf, mac).unwrap();
-        assert_eq!(pdf_mac.bundle(), Some(("PdfCraft Nightly.app".into(), "ai.storyteller.pdfcraft.nightly".into())));
-        assert_eq!(format!("{pdf_mac:?}"), "PdfCraftMacV1");
+            let pdf_mac = for_app(pdf, mac).unwrap();
+            assert_eq!(pdf_mac.bundle(), Some(("PdfCraft Nightly.app".into(), "ai.storyteller.pdfcraft.nightly".into())));
+            assert_eq!(format!("{pdf_mac:?}"), "PdfCraftMacV1");
+        }
 
         // Community apps and unknown IDs are refused.
         assert!(for_app(CraftApp::by_id("solidcraft").unwrap(), linux).is_err());

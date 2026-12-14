@@ -9,6 +9,34 @@ pub fn is_excluded(id: &str) -> bool {
     id == "mailcraft"
 }
 
+/// Where Lobby Suite installs an upstream app from a Soflution fork instead of its upstream repo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fork {
+    /// GitHub `owner/repo` of the fork's releases.
+    pub repo: &'static str,
+    /// Apple Developer team that signs the fork's macOS bundles.
+    pub mac_team: &'static str,
+    /// Publisher shown for the fork.
+    pub publisher: &'static str,
+    /// The fork's web page.
+    pub site: &'static str,
+}
+
+/// The Soflution fork of app `id` on `target_os` (`std::env::consts::OS` spelling), if any.
+/// PDF Lobby comes from Soflution's PdfCraft on macOS, where that fork is published; other
+/// systems keep the upstream release until the fork ships for them.
+pub fn soflution_fork(id: &str, target_os: &str) -> Option<Fork> {
+    match (id, target_os) {
+        ("pdfcraft", "macos") => Some(Fork {
+            repo: "Soflutionltd/pdfcraft",
+            mac_team: "TB8CC687M3",
+            publisher: "Soflution",
+            site: "https://github.com/Soflutionltd/pdfcraft",
+        }),
+        _ => None,
+    }
+}
+
 /// Maps an upstream app id + name to its Lobby Suite display name.
 pub fn display_name(id: &str, upstream_name: &str) -> String {
     let mapped = match id {

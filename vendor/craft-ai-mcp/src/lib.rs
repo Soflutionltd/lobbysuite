@@ -11,14 +11,7 @@
 //! ([`apps::registry`]) and registers `craft-ai-mcp --stdio` in the MCP clients ([`cli`],
 //! [`stdio`]).
 
-#![deny(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unimplemented,
-    clippy::todo,
-    clippy::unreachable
-)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 /// The gateway to every installed Craft app's own MCP server.
 pub mod apps;

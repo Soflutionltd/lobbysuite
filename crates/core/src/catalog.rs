@@ -264,7 +264,9 @@ mod tests {
             assert_eq!(app.has_separate_nightly_channel(), app.kind == AppKind::Official, "{}", app.id);
         }
         assert!(CraftApp::by_id("craft-anything").unwrap().has_separate_nightly_channel());
-        assert!(CraftApp::by_id("pdfcraft").unwrap().has_separate_nightly_channel());
+        // PDF Lobby comes from Soflution's fork where one is published, which has no Nightly channel.
+        let pdf_forked = crate::lobby_brand::soflution_fork("pdfcraft", std::env::consts::OS).is_some();
+        assert_eq!(CraftApp::by_id("pdfcraft").unwrap().has_separate_nightly_channel(), !pdf_forked);
         assert!(!CraftApp::by_id("solidcraft").unwrap().has_separate_nightly_channel());
         assert!(!CraftApp::by_id("courly").unwrap().has_separate_nightly_channel());
         assert!(!CraftApp::by_id("glintmotion").unwrap().has_separate_nightly_channel());
@@ -279,11 +281,28 @@ mod tests {
             if !entry["targets"].as_array().is_some_and(|targets| !targets.is_empty()) {
                 continue;
             }
+            if crate::lobby_brand::soflution_fork(id, std::env::consts::OS).is_some() {
+                continue;
+            }
             let repository = entry["repository"].as_str().unwrap_or_else(|| panic!("{id} has no repository"));
             let app = CraftApp::by_id(id).unwrap_or_else(|| panic!("{id} is not in the catalog"));
             assert!(app.kind == AppKind::Official && app.repo == repository, "{id} is not the official {repository} app");
             assert!(app.has_separate_nightly_channel(), "{id} is in the registry but not the separate Nightly channel");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn pdf_lobby_installs_soflutions_pdfcraft_on_macos() {
+        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        assert_eq!(pdf.display_name, "PDF Lobby");
+        assert_eq!(pdf.repo, "Soflutionltd/pdfcraft");
+        assert_eq!(pdf.former_repo, None);
+        assert_eq!(pdf.kind, AppKind::Community);
+        assert_eq!(pdf.publisher, "Soflution");
+        assert_eq!(pdf.mac_team, Some("TB8CC687M3"));
+        assert_eq!(pdf.bundle_id(), "ai.storyteller.pdfcraft");
+        assert!(pdf.installs(crate::PackageKind::Dmg));
     }
 
     #[test]
@@ -396,7 +415,8 @@ mod tests {
         assert_eq!(pdf.display_name, "PDF Lobby");
         assert_eq!(pdf.stems().collect::<Vec<_>>(), ["pdfcraft", "printcraft"]);
         assert_eq!(pdf.names().collect::<Vec<_>>(), ["PdfCraft", "PrintCraft"]);
-        assert_eq!(pdf.website(), "https://getartcraft.com/apps/pdfcraft");
+        let site = crate::lobby_brand::soflution_fork("pdfcraft", std::env::consts::OS).map_or("https://getartcraft.com/apps/pdfcraft", |f| f.site);
+        assert_eq!(pdf.website(), site);
         assert_eq!(CraftApp::by_id("wordcraft").unwrap().website(), "https://getartcraft.com/apps/wordcraft");
     }
 

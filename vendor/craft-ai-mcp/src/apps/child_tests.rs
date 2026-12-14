@@ -42,41 +42,25 @@ fn handshake_list_and_call() {
     let mut c = fake(|m, req| match m {
         "initialize" => Some(vec![result(req, json!({"protocolVersion": "2025-06-18"}))]),
         "notifications/initialized" => None,
-        "tools/list" => Some(vec![result(
-            req,
-            json!({"tools": [{"name": "doc.new"}, {"no": "name"}]}),
-        )]),
-        "tools/call" => Some(vec![result(
-            req,
-            json!({"content": [{"type": "text", "text": req["params"]["name"]}]}),
-        )]),
+        "tools/list" => Some(vec![result(req, json!({"tools": [{"name": "doc.new"}, {"no": "name"}]}))]),
+        "tools/call" => Some(vec![result(req, json!({"content": [{"type": "text", "text": req["params"]["name"]}]}))]),
         _ => None,
     });
     c.initialize().unwrap();
     let tools = c.list_tools().unwrap();
     assert_eq!(tools.len(), 1, "a tool without a name is left out");
-    let r = c
-        .call_tool("doc.new", json!({}), Duration::from_secs(5))
-        .unwrap();
+    let r = c.call_tool("doc.new", json!({}), Duration::from_secs(5)).unwrap();
     assert_eq!(r["content"][0]["text"], "doc.new");
 }
 
 #[test]
 fn pages_are_followed() {
     let mut c = fake(|m, req| match m {
-        "tools/list" if req["params"]["cursor"].is_null() => Some(vec![result(
-            req,
-            json!({"tools": [{"name": "a"}], "nextCursor": "p2"}),
-        )]),
+        "tools/list" if req["params"]["cursor"].is_null() => Some(vec![result(req, json!({"tools": [{"name": "a"}], "nextCursor": "p2"}))]),
         "tools/list" => Some(vec![result(req, json!({"tools": [{"name": "b"}]}))]),
         _ => None,
     });
-    let names: Vec<String> = c
-        .list_tools()
-        .unwrap()
-        .iter()
-        .map(|t| t["name"].as_str().unwrap().to_string())
-        .collect();
+    let names: Vec<String> = c.list_tools().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
     assert_eq!(names, vec!["a", "b"]);
 }
 
@@ -90,55 +74,33 @@ fn notifications_log_lines_and_stale_replies_are_skipped() {
             result(req, json!("mine")),
         ])
     });
-    assert_eq!(
-        c.request("x", json!({}), Duration::from_secs(5)).unwrap(),
-        json!("mine")
-    );
+    assert_eq!(c.request("x", json!({}), Duration::from_secs(5)).unwrap(), json!("mine"));
 }
 
 #[test]
 fn a_request_from_the_app_is_refused_and_the_reply_still_arrives() {
     let mut c = fake(|m, req| match m {
-        "x" => Some(vec![
-            json!({"jsonrpc": "2.0", "id": "srv-1", "method": "sampling/createMessage"})
-                .to_string(),
-            result(req, json!(1)),
-        ]),
+        "x" => Some(vec![json!({"jsonrpc": "2.0", "id": "srv-1", "method": "sampling/createMessage"}).to_string(), result(req, json!(1))]),
         _ => None,
     });
-    assert_eq!(
-        c.request("x", json!({}), Duration::from_secs(5)).unwrap(),
-        json!(1)
-    );
+    assert_eq!(c.request("x", json!({}), Duration::from_secs(5)).unwrap(), json!(1));
 }
 
 #[test]
 fn an_error_reply_is_an_err_and_the_connection_stays_usable() {
     let mut c = fake(|m, req| match m {
-        "bad" => Some(vec![
-            json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -1, "message": "nope"}})
-                .to_string(),
-        ]),
+        "bad" => Some(vec![json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -1, "message": "nope"}}).to_string()]),
         _ => Some(vec![result(req, json!(true))]),
     });
-    assert_eq!(
-        c.request("bad", json!({}), Duration::from_secs(5))
-            .unwrap_err(),
-        "nope"
-    );
+    assert_eq!(c.request("bad", json!({}), Duration::from_secs(5)).unwrap_err(), "nope");
     assert!(c.closed().is_none());
-    assert_eq!(
-        c.request("ok", json!({}), Duration::from_secs(5)).unwrap(),
-        json!(true)
-    );
+    assert_eq!(c.request("ok", json!({}), Duration::from_secs(5)).unwrap(), json!(true));
 }
 
 #[test]
 fn a_silent_app_times_out_and_the_connection_is_closed() {
     let mut c = fake(|_, _| None);
-    let err = c
-        .request("x", json!({}), Duration::from_millis(100))
-        .unwrap_err();
+    let err = c.request("x", json!({}), Duration::from_millis(100)).unwrap_err();
     assert!(err.contains("did not answer"), "{err}");
     assert!(c.closed().is_some());
     assert!(c.request("y", json!({}), Duration::from_secs(5)).is_err());
@@ -170,7 +132,7 @@ fn a_missing_cli_is_an_error_not_a_panic() {
         name: "NoCraft".into(),
         command: std::env::temp_dir().join("no-such-craft-cli-for-tests"),
         args: vec!["mcp".into()],
-            access: craft_ai_agents::AppAccess::Full,
+        access: craft_ai_agents::AppAccess::Full,
     };
     let err = spawn(&app).unwrap_err();
     assert!(err.contains("could not start NoCraft"), "{err}");
@@ -179,10 +141,7 @@ fn a_missing_cli_is_an_error_not_a_panic() {
 #[test]
 fn a_tool_list_that_never_ends_is_an_error_not_a_partial_list() {
     let mut c = fake(|m, req| match m {
-        "tools/list" => Some(vec![result(
-            req,
-            json!({"tools": [{"name": "a"}], "nextCursor": "more"}),
-        )]),
+        "tools/list" => Some(vec![result(req, json!({"tools": [{"name": "a"}], "nextCursor": "more"}))]),
         _ => None,
     });
     let err = c.list_tools().unwrap_err();
@@ -197,24 +156,16 @@ fn an_app_that_stops_reading_times_out_instead_of_blocking_the_write() {
     let mut c = Conn::new(Box::new(client_r), Box::new(client_w));
     let big = "x".repeat(4 << 20);
     let started = std::time::Instant::now();
-    let err = c
-        .call_tool("t", json!({"data": big}), Duration::from_millis(300))
-        .unwrap_err();
+    let err = c.call_tool("t", json!({"data": big}), Duration::from_millis(300)).unwrap_err();
     assert!(err.contains("did not answer"), "{err}");
-    assert!(
-        started.elapsed() < Duration::from_secs(5),
-        "the deadline covered the write"
-    );
+    assert!(started.elapsed() < Duration::from_secs(5), "the deadline covered the write");
     drop(server_r);
 }
 
 #[test]
 fn a_tools_changed_notification_is_remembered_once() {
     let mut c = fake(|m, req| match m {
-        "x" => Some(vec![
-            json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}).to_string(),
-            result(req, json!(1)),
-        ]),
+        "x" => Some(vec![json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}).to_string(), result(req, json!(1))]),
         _ => None,
     });
     assert!(!c.take_tools_changed());
@@ -238,14 +189,9 @@ fn a_failed_write_ends_the_waiting_request_at_once() {
     let (client_r, _server_w) = std::io::pipe().unwrap();
     let mut c = Conn::new(Box::new(client_r), Box::new(Broken));
     let started = std::time::Instant::now();
-    let err = c
-        .request("x", json!({}), Duration::from_secs(30))
-        .unwrap_err();
+    let err = c.request("x", json!({}), Duration::from_secs(30)).unwrap_err();
     assert!(err.contains("writing to the app failed"), "{err}");
-    assert!(
-        started.elapsed() < Duration::from_secs(5),
-        "not the full deadline"
-    );
+    assert!(started.elapsed() < Duration::from_secs(5), "not the full deadline");
     assert!(c.closed().is_some());
 }
 
@@ -274,10 +220,7 @@ fn an_app_ping_gets_an_empty_result_during_a_request_and_between_them() {
     }
     let seen = seen.lock().unwrap();
     for id in ["p1", "p2"] {
-        let reply = seen
-            .iter()
-            .find(|v| v["id"] == id)
-            .unwrap_or_else(|| panic!("no reply to {id}: {seen:?}"));
+        let reply = seen.iter().find(|v| v["id"] == id).unwrap_or_else(|| panic!("no reply to {id}: {seen:?}"));
         assert_eq!(reply["result"], json!({}), "{reply}");
         assert!(reply.get("error").is_none());
     }

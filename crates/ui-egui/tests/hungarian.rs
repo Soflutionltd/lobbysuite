@@ -171,11 +171,7 @@ fn check_settings_layout() {
         h.run_steps(8);
         let theme = h.get_by_label("Rendszerbeállítás szerint").rect();
         assert!(theme.bottom() < done.top(), "appearance controls must scroll above the fixed actions");
-        let website_btn = h
-            .query_all_by_label("Webhely")
-            .filter(|n| n.rect().height() > 20.0)
-            .last()
-            .expect("settings Website button");
+        let website_btn = h.query_all_by_label("Webhely").filter(|n| n.rect().height() > 20.0).last().expect("settings Website button");
         website_btn.scroll_to_me();
         h.run_steps(8);
         let website = h

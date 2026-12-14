@@ -1116,9 +1116,7 @@ impl LauncherUi {
                 let pending = std::mem::take(&mut self.deferred_running_updates);
                 self.next_deferred_retry_at = None;
                 for (id, version) in pending {
-                    let still_outdated = self
-                        .entry(&id)
-                        .is_some_and(|e| self.in_filter(e, Filter::Updates) && e.job.is_none() && !e.ready);
+                    let still_outdated = self.entry(&id).is_some_and(|e| self.in_filter(e, Filter::Updates) && e.job.is_none() && !e.ready);
                     if still_outdated {
                         log::info!("auto-update: retrying deferred update for {id} to {version}");
                         self.auto_update_attempted.insert((id.clone(), version));

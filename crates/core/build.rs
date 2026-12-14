@@ -306,6 +306,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         writeln!(icons, "        {:?} => include_bytes!(concat!(env!(\"OUT_DIR\"), \"/app-icons/{icon_file}\")),", app.id)?;
 
         let display_name = lobby_brand::display_name(&app.id, &app.name);
+        // `cfg!` in a build script names the host; the app's own system comes from Cargo.
+        let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+        let fork = lobby_brand::soflution_fork(&app.id, &target_os);
+        let kind = if fork.is_some() { "Community" } else { kind };
+        let repo = fork.map_or(app.repo.as_str(), |f| f.repo);
+        let former_repo = if fork.is_some() { None } else { app.former_repo.clone() };
+        let publisher = fork.map_or(app.publisher.as_str(), |f| f.publisher);
+        let site = fork.map(|f| f.site.to_string()).or_else(|| app.site.clone());
+        let mac_team = fork.map(|f| f.mac_team.to_string()).or_else(|| app.mac_team.clone());
 
         writeln!(
             apps,
@@ -317,16 +326,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             app.color,
             app.ink_light,
             app.ink_dark,
-            app.repo,
-            optional(&app.former_repo),
+            repo,
+            optional(&former_repo),
             slice(&app.former_ids),
             slice(&app.former_names),
-            app.publisher,
+            publisher,
             optional(&app.msi_publisher),
             optional(&app.bundle),
             slice(&app.former_bundles),
-            optional(&app.site),
-            optional(&app.mac_team),
+            optional(&site),
+            optional(&mac_team),
             optional(&app.mac_bundle_name)
         )?;
         if let Some(d) = &app.details {

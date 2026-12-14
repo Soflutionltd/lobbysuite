@@ -26,16 +26,12 @@ const MAX_TEXT_CHARS: usize = 2000;
 
 /// Lower-case words of `s` (letters and digits).
 fn words(s: &str) -> Vec<String> {
-    s.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect()
+    s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
 }
 
 /// The words of an already lower-cased `s`, without collecting them.
 fn word_iter(s: &str) -> impl Iterator<Item = &str> {
-    s.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
+    s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty())
 }
 
 /// The first `n` characters of `s`.
@@ -45,18 +41,11 @@ fn head(s: &str, n: usize) -> &str {
 
 /// The first sentence of `description`, at most [`SUMMARY_CHARS`] characters.
 pub fn summary(description: &str) -> String {
-    let first = description
-        .split_inclusive(['.', '\n'])
-        .next()
-        .unwrap_or(description)
-        .trim();
+    let first = description.split_inclusive(['.', '\n']).next().unwrap_or(description).trim();
     if first.chars().count() <= SUMMARY_CHARS {
         return first.to_string();
     }
-    let mut s: String = first
-        .chars()
-        .take(SUMMARY_CHARS.saturating_sub(1))
-        .collect();
+    let mut s: String = first.chars().take(SUMMARY_CHARS.saturating_sub(1)).collect();
     s.push('…');
     s
 }
@@ -67,20 +56,14 @@ pub fn summary(description: &str) -> String {
 pub fn score(query: &[String], tool: &Value) -> u32 {
     let name = tool.get("name").and_then(Value::as_str).unwrap_or("");
     let title = tool.get("title").and_then(Value::as_str).unwrap_or("");
-    let desc = tool
-        .get("description")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let desc = tool.get("description").and_then(Value::as_str).unwrap_or("");
     if query.is_empty() {
         return 1;
     }
     // Only the start of each text is looked at, so an app's oversized description costs at
     // most a few kilobytes per tool, whatever it sends.
     let name_lower = head(name, MAX_TEXT_CHARS).to_lowercase();
-    let names = format!(
-        "{name_lower} {}",
-        head(title, MAX_TEXT_CHARS).to_lowercase()
-    );
+    let names = format!("{name_lower} {}", head(title, MAX_TEXT_CHARS).to_lowercase());
     let desc = head(desc, MAX_TEXT_CHARS).to_lowercase();
     let mut total = 0u32;
     for q in query {
@@ -101,11 +84,7 @@ pub fn score(query: &[String], tool: &Value) -> u32 {
 
 /// The best `limit` matches of `query` among `(app id, that app's tools)`, best first; ties keep
 /// app and tool order.
-pub fn find<'a>(
-    query: &str,
-    apps: impl IntoIterator<Item = (&'a str, &'a [Value])>,
-    limit: usize,
-) -> Vec<Hit> {
+pub fn find<'a>(query: &str, apps: impl IntoIterator<Item = (&'a str, &'a [Value])>, limit: usize) -> Vec<Hit> {
     let mut q = words(query);
     q.truncate(MAX_WORDS);
     let limit = limit.clamp(1, MAX_LIMIT);
@@ -116,18 +95,10 @@ pub fn find<'a>(
             if s == 0 {
                 continue;
             }
-            let desc = t
-                .get("description")
-                .and_then(Value::as_str)
-                .or_else(|| t.get("title").and_then(Value::as_str))
-                .unwrap_or("");
+            let desc = t.get("description").and_then(Value::as_str).or_else(|| t.get("title").and_then(Value::as_str)).unwrap_or("");
             hits.push(Hit {
                 app: app.to_string(),
-                tool: t
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
+                tool: t.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
                 summary: summary(desc),
                 score: s,
             });
@@ -173,26 +144,15 @@ mod tests {
         let t = tools();
         assert_eq!(find("", [("a", t.as_slice())], 10).len(), 3);
         assert_eq!(find("", [("a", t.as_slice())], 2).len(), 2);
-        assert_eq!(
-            find("", [("a", t.as_slice())], 0).len(),
-            1,
-            "limit 0 still returns one"
-        );
+        assert_eq!(find("", [("a", t.as_slice())], 0).len(), 1, "limit 0 still returns one");
     }
 
     #[test]
     fn hits_name_their_app() {
         let a = vec![json!({"name": "doc.new"})];
         let b = vec![json!({"name": "doc.new"})];
-        let hits = find(
-            "doc",
-            [("wordcraft", a.as_slice()), ("gridcraft", b.as_slice())],
-            10,
-        );
-        assert_eq!(
-            hits.iter().map(|h| h.app.as_str()).collect::<Vec<_>>(),
-            vec!["wordcraft", "gridcraft"]
-        );
+        let hits = find("doc", [("wordcraft", a.as_slice()), ("gridcraft", b.as_slice())], 10);
+        assert_eq!(hits.iter().map(|h| h.app.as_str()).collect::<Vec<_>>(), vec!["wordcraft", "gridcraft"]);
     }
 
     #[test]
@@ -212,9 +172,6 @@ mod tests {
         let s = summary(&long);
         assert_eq!(s.chars().count(), SUMMARY_CHARS);
         assert!(s.ends_with('…'));
-        assert_eq!(
-            summary("ümläut ".repeat(50).as_str()).chars().count(),
-            SUMMARY_CHARS
-        );
+        assert_eq!(summary("ümläut ".repeat(50).as_str()).chars().count(), SUMMARY_CHARS);
     }
 }

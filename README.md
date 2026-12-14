@@ -101,7 +101,7 @@ Lobby Suite tracks **24 native apps** in one place: **Courly**, **LocalVault** a
 | **Vector Lobby** | Vector illustration | Official | `0.25.3` | [`storytold/vectorcraft`](https://github.com/storytold/vectorcraft) |
 | **Film Lobby** | Video editing, color and sound | Official | `0.21.1` | [`storytold/filmcraft`](https://github.com/storytold/filmcraft) |
 | **PhotoLight Lobby** | Photo library and raw development | Official | `0.22.0` | [`storytold/lightcraft`](https://github.com/storytold/lightcraft) |
-| **PDF Lobby** | Reading, organizing and protecting PDFs | Official | `0.23.2` | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) |
+| **PDF Lobby** | Reading, organizing and protecting PDFs, with French OCR | Soflution on macOS, Official elsewhere | `0.23.3` | [`Soflutionltd/pdfcraft`](https://github.com/Soflutionltd/pdfcraft) on macOS, [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) elsewhere |
 | **Effect Lobby** | Motion graphics and visual effects | Official | `0.26.0` | [`storytold/effectcraft`](https://github.com/storytold/effectcraft) |
 | **Ani Lobby** | 2D vector animation | Official | `0.3.0` | [`storytold/anicraft`](https://github.com/storytold/anicraft) |
 | **Design Lobby** | Page layout and publishing | Official | `0.22.0` | [`storytold/designcraft`](https://github.com/storytold/designcraft) |

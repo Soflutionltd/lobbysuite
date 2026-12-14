@@ -20,11 +20,7 @@ pub const MAX_IN_FLIGHT: usize = 16;
 /// Answer every request on `input` until it ends. Each reply is one line on `output`, written
 /// whole; requests are answered in parallel, so replies can come in another order (each carries
 /// its request's id). Returns once every started request has been answered.
-pub fn serve(
-    state: &McpState,
-    input: impl BufRead,
-    output: impl Write + Send,
-) -> std::io::Result<()> {
+pub fn serve(state: &McpState, input: impl BufRead, output: impl Write + Send) -> std::io::Result<()> {
     let output = Mutex::new(output);
     let in_flight = AtomicUsize::new(0);
     std::thread::scope(|scope| read_requests(state, input, &output, &in_flight, scope))
@@ -67,9 +63,7 @@ fn read_requests<'s, W: Write + Send>(
                 let len = buf.len();
                 input.consume(len);
             }
-            reply(&parse_error(format!(
-                "request larger than {MAX_LINE} bytes"
-            )))?;
+            reply(&parse_error(format!("request larger than {MAX_LINE} bytes")))?;
             continue;
         }
         if line.iter().all(u8::is_ascii_whitespace) {
@@ -90,10 +84,8 @@ fn read_requests<'s, W: Write + Send>(
         if in_flight.fetch_add(1, Ordering::SeqCst) >= MAX_IN_FLIGHT {
             in_flight.fetch_sub(1, Ordering::SeqCst);
             if let Some(id) = req.get("id") {
-                reply(
-                    &json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000,
-                    "message": format!("{MAX_IN_FLIGHT} requests are already running; try again when one finishes")}}),
-                )?;
+                reply(&json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000,
+                    "message": format!("{MAX_IN_FLIGHT} requests are already running; try again when one finishes")}}))?;
             }
             continue;
         }
@@ -132,11 +124,7 @@ mod tests {
         let (s, _d) = state();
         let mut out = Vec::new();
         serve(&s, input.as_bytes(), &mut out).unwrap();
-        String::from_utf8(out)
-            .unwrap()
-            .lines()
-            .map(|l| serde_json::from_str(l).unwrap())
-            .collect()
+        String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 
     #[test]
@@ -164,8 +152,8 @@ mod tests {
             name: "SlowCraft".into(),
             command: std::path::PathBuf::from("/fake"),
             args: vec![],
-                access: craft_ai_agents::AppAccess::Full,
-    };
+            access: craft_ai_agents::AppAccess::Full,
+        };
         let hub = Hub::with_connector(
             vec![app],
             vec![],
@@ -179,9 +167,7 @@ mod tests {
                         }
                         _ => return None,
                     };
-                    Some(vec![
-                        json!({"jsonrpc": "2.0", "id": req["id"], "result": r}).to_string(),
-                    ])
+                    Some(vec![json!({"jsonrpc": "2.0", "id": req["id"], "result": r}).to_string()])
                 }))
             }),
         );
@@ -195,15 +181,8 @@ mod tests {
         );
         let mut out = Vec::new();
         serve(&s, input.as_bytes(), &mut out).unwrap();
-        let ids: Vec<i64> = String::from_utf8(out)
-            .unwrap()
-            .lines()
-            .map(|l| {
-                serde_json::from_str::<Value>(l).unwrap()["id"]
-                    .as_i64()
-                    .unwrap()
-            })
-            .collect();
+        let ids: Vec<i64> =
+            String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str::<Value>(l).unwrap()["id"].as_i64().unwrap()).collect();
         assert_eq!(ids, vec![2, 1], "the ping is answered while the call runs");
     }
 
@@ -213,10 +192,7 @@ mod tests {
         assert_eq!(out.len(), 3);
         assert_eq!(out[0]["error"]["code"], -32700);
         assert_eq!(out[1]["error"]["code"], -32600);
-        assert_eq!(
-            out[2]["id"], 3,
-            "a last line without newline is answered too"
-        );
+        assert_eq!(out[2]["id"], 3, "a last line without newline is answered too");
     }
 
     #[test]
@@ -226,11 +202,7 @@ mod tests {
         input.extend_from_slice(b"\n{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"ping\"}\n");
         let mut out = Vec::new();
         serve(&s, input.as_slice(), &mut out).unwrap();
-        let lines: Vec<Value> = String::from_utf8(out)
-            .unwrap()
-            .lines()
-            .map(|l| serde_json::from_str(l).unwrap())
-            .collect();
+        let lines: Vec<Value> = String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["error"]["code"], -32700);
         assert_eq!(lines[1]["id"], 4);

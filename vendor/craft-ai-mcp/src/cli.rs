@@ -39,6 +39,5 @@ fn run(args: &[String]) -> Result<(), String> {
         eprintln!("craft-ai-mcp: {n}");
     }
     let state = McpState::new().with_apps(Arc::new(crate::apps::Hub::new(entries, notes)));
-    crate::stdio::serve(&state, std::io::stdin().lock(), std::io::stdout())
-        .map_err(|e| e.to_string())
+    crate::stdio::serve(&state, std::io::stdin().lock(), std::io::stdout()).map_err(|e| e.to_string())
 }

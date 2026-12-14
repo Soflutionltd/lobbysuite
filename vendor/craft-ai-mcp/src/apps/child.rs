@@ -7,9 +7,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{
-    Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError, sync_channel,
-};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError, sync_channel};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -57,19 +55,13 @@ pub struct Conn {
 
 impl std::fmt::Debug for Conn {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Conn")
-            .field("next_id", &self.next_id)
-            .field("closed", &self.closed)
-            .finish_non_exhaustive()
+        f.debug_struct("Conn").field("next_id", &self.next_id).field("closed", &self.closed).finish_non_exhaustive()
     }
 }
 
 /// Read one line of at most `cap` bytes (without the newline). `Ok(None)` at end of stream;
 /// `Err(true)` when the line was longer than `cap` (the rest of it is skipped).
-fn read_line_capped(
-    r: &mut impl BufRead,
-    cap: usize,
-) -> Result<Option<Vec<u8>>, Result<bool, String>> {
+fn read_line_capped(r: &mut impl BufRead, cap: usize) -> Result<Option<Vec<u8>>, Result<bool, String>> {
     let mut line = Vec::new();
     let mut too_long = false;
     loop {
@@ -98,11 +90,7 @@ fn read_line_capped(
         let used = done.unwrap_or(buf.len());
         r.consume(used);
         if done.is_some() {
-            return if too_long {
-                Err(Ok(true))
-            } else {
-                Ok(Some(line))
-            };
+            return if too_long { Err(Ok(true)) } else { Ok(Some(line)) };
         }
     }
 }
@@ -144,20 +132,12 @@ impl Conn {
                     // Wake the request that is waiting: it would otherwise wait out its deadline.
                     // Waits for room in the queue (the request drains it); ends when the
                     // connection is dropped.
-                    let _ = write_failed
-                        .send(Incoming::Closed(format!("writing to the app failed: {e}")));
+                    let _ = write_failed.send(Incoming::Closed(format!("writing to the app failed: {e}")));
                     return;
                 }
             }
         });
-        Conn {
-            writer: wtx,
-            rx,
-            next_id: 1,
-            child: None,
-            closed: None,
-            tools_changed: false,
-        }
+        Conn { writer: wtx, rx, next_id: 1, child: None, closed: None, tools_changed: false }
     }
 
     /// Whether the app said its tool list changed since the last call (messages already queued
@@ -177,8 +157,7 @@ impl Conn {
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.closed
-                        .get_or_insert_with(|| "the app's MCP connection ended".into());
+                    self.closed.get_or_insert_with(|| "the app's MCP connection ended".into());
                     break;
                 }
             }
@@ -221,9 +200,7 @@ impl Conn {
         // connection is closed then rather than holding lines without end.
         self.writer.try_send(line).map_err(|e| {
             let why = match e {
-                TrySendError::Full(_) => {
-                    "writing to the app failed: it stopped reading".to_string()
-                }
+                TrySendError::Full(_) => "writing to the app failed: it stopped reading".to_string(),
                 TrySendError::Disconnected(_) => "writing to the app failed".to_string(),
             };
             self.closed = Some(why.clone());
@@ -239,12 +216,7 @@ impl Conn {
     /// Send a request and wait up to `timeout` for its reply's `result`. An error reply, a closed
     /// stream or the deadline is an `Err`. After a deadline or a lost reply the connection is
     /// marked closed: its state is unknown, so the caller starts a new one.
-    pub fn request(
-        &mut self,
-        method: &str,
-        params: Value,
-        timeout: Duration,
-    ) -> Result<Value, String> {
+    pub fn request(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
         if let Some(why) = &self.closed {
             return Err(why.clone());
         }
@@ -257,10 +229,7 @@ impl Conn {
             let msg = match self.rx.recv_timeout(left) {
                 Ok(m) => m,
                 Err(RecvTimeoutError::Timeout) => {
-                    let why = format!(
-                        "the app did not answer `{method}` within {}s",
-                        timeout.as_secs()
-                    );
+                    let why = format!("the app did not answer `{method}` within {}s", timeout.as_secs());
                     self.closed = Some(why.clone());
                     return Err(why);
                 }
@@ -290,10 +259,7 @@ impl Conn {
                 continue; // a notification, or a late reply to an earlier request
             }
             if let Some(err) = v.get("error") {
-                let text = err
-                    .get("message")
-                    .and_then(Value::as_str)
-                    .unwrap_or("the app returned an error");
+                let text = err.get("message").and_then(Value::as_str).unwrap_or("the app returned an error");
                 return Err(text.to_string());
             }
             return Ok(v.get("result").cloned().unwrap_or(Value::Null));
@@ -323,38 +289,20 @@ impl Conn {
             };
             let page = self.request("tools/list", params, LIST_TIMEOUT)?;
             if let Some(list) = page.get("tools").and_then(Value::as_array) {
-                tools.extend(
-                    list.iter()
-                        .filter(|t| t.get("name").and_then(Value::as_str).is_some())
-                        .cloned(),
-                );
+                tools.extend(list.iter().filter(|t| t.get("name").and_then(Value::as_str).is_some()).cloned());
             }
-            cursor = page
-                .get("nextCursor")
-                .and_then(Value::as_str)
-                .map(str::to_string);
+            cursor = page.get("nextCursor").and_then(Value::as_str).map(str::to_string);
             if cursor.is_none() {
                 return Ok(tools);
             }
         }
         // A partial list would be cached as complete, and calls to the rest refused.
-        Err(format!(
-            "the app lists its tools in more than {MAX_PAGES} pages"
-        ))
+        Err(format!("the app lists its tools in more than {MAX_PAGES} pages"))
     }
 
     /// Call one tool. The app's result (its `content`, `isError` and so on) is returned as is.
-    pub fn call_tool(
-        &mut self,
-        name: &str,
-        arguments: Value,
-        timeout: Duration,
-    ) -> Result<Value, String> {
-        self.request(
-            "tools/call",
-            json!({"name": name, "arguments": arguments}),
-            timeout,
-        )
+    pub fn call_tool(&mut self, name: &str, arguments: Value, timeout: Duration) -> Result<Value, String> {
+        self.request("tools/call", json!({"name": name, "arguments": arguments}), timeout)
     }
 }
 
@@ -370,10 +318,7 @@ impl Drop for Conn {
 /// Start `app`'s MCP server and complete the handshake.
 pub fn spawn(app: &AppEntry) -> Result<Conn, String> {
     let mut cmd = Command::new(&app.command);
-    cmd.args(&app.args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+    cmd.args(&app.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -381,21 +326,14 @@ pub fn spawn(app: &AppEntry) -> Result<Conn, String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = cmd.spawn().map_err(|e| {
-        format!(
-            "could not start {} ({}): {e}",
-            app.name,
-            app.command.display()
-        )
-    })?;
+    let mut child = cmd.spawn().map_err(|e| format!("could not start {} ({}): {e}", app.name, app.command.display()))?;
     let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
         let _ = child.kill();
         return Err(format!("could not connect to {}'s MCP server", app.name));
     };
     let mut conn = Conn::new(Box::new(stdout), Box::new(stdin));
     conn.child = Some(child);
-    conn.initialize()
-        .map_err(|e| format!("{} did not start its MCP server: {e}", app.name))?;
+    conn.initialize().map_err(|e| format!("{} did not start its MCP server: {e}", app.name))?;
     Ok(conn)
 }
 

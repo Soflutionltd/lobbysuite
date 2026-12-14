@@ -3481,7 +3481,8 @@ impl Backend for NativeBackend {
                 Command::UpdateLauncher
                 | Command::CreateDesktopShortcut { .. }
                 | Command::McpState
-                | Command::McpSetApp { .. } | Command::McpSetAppAccess { .. }
+                | Command::McpSetApp { .. }
+                | Command::McpSetAppAccess { .. }
                 | Command::McpSetClient { .. }
                 | Command::McpRestartClient { .. }
                 | Command::ListVersions { .. } => return,
@@ -3697,7 +3698,11 @@ impl Backend for NativeBackend {
                     self.check(self.shared.channel == artcraft_launcher_core::nightly::InstallChannel::Stable);
                 }
             }
-            cmd @ (Command::McpState | Command::McpSetApp { .. } | Command::McpSetAppAccess { .. } | Command::McpSetClient { .. } | Command::McpRestartClient { .. }) => {
+            cmd @ (Command::McpState
+            | Command::McpSetApp { .. }
+            | Command::McpSetAppAccess { .. }
+            | Command::McpSetClient { .. }
+            | Command::McpRestartClient { .. }) => {
                 // Detection can run package-manager queries for seconds (flatpak on Linux):
                 // never on the UI thread that sends commands.
                 let shared = self.shared.clone();

@@ -12,47 +12,23 @@ fn gateway() -> McpState {
 #[test]
 fn initialize_negotiates_a_published_revision() {
     let s = McpState::new();
-    let r = s
-        .handle(&req("initialize", json!({"protocolVersion": "2025-11-25"})))
-        .unwrap();
+    let r = s.handle(&req("initialize", json!({"protocolVersion": "2025-11-25"}))).unwrap();
     assert_eq!(r["result"]["protocolVersion"], "2025-11-25");
     assert!(r["result"]["capabilities"]["tools"].is_object());
     assert_eq!(r["result"]["serverInfo"]["name"], "craft-ai-mcp");
-    for asked in [
-        json!("2025-03-26"),
-        json!("not-a-date"),
-        json!(7),
-        Value::Null,
-    ] {
-        let r = s
-            .handle(&req("initialize", json!({"protocolVersion": asked})))
-            .unwrap();
-        assert_eq!(
-            r["result"]["protocolVersion"], DEFAULT_PROTOCOL_VERSION,
-            "{asked}"
-        );
+    for asked in [json!("2025-03-26"), json!("not-a-date"), json!(7), Value::Null] {
+        let r = s.handle(&req("initialize", json!({"protocolVersion": asked}))).unwrap();
+        assert_eq!(r["result"]["protocolVersion"], DEFAULT_PROTOCOL_VERSION, "{asked}");
     }
 }
 
 #[test]
 fn ping_notifications_and_unknown_methods() {
     let s = McpState::new();
-    assert_eq!(
-        s.handle(&req("ping", json!({}))).unwrap()["result"],
-        json!({})
-    );
-    assert!(
-        s.handle(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
-            .is_none()
-    );
-    assert_eq!(
-        s.handle(&req("nope", json!({}))).unwrap()["error"]["code"],
-        -32601
-    );
-    assert_eq!(
-        s.handle(&json!({"id": 1, "method": "ping"})).unwrap()["error"]["code"],
-        -32600
-    );
+    assert_eq!(s.handle(&req("ping", json!({}))).unwrap()["result"], json!({}));
+    assert!(s.handle(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).is_none());
+    assert_eq!(s.handle(&req("nope", json!({}))).unwrap()["error"]["code"], -32601);
+    assert_eq!(s.handle(&json!({"id": 1, "method": "ping"})).unwrap()["error"]["code"], -32600);
 }
 
 #[test]
@@ -75,23 +51,9 @@ fn the_gateway_tools_are_listed_only_with_a_hub() {
 #[test]
 fn tools_call_reaches_the_gateway_and_refuses_the_rest() {
     let s = gateway();
-    let r = s
-        .handle(&req(
-            "tools/call",
-            json!({"name": "craft_list_apps", "arguments": {}}),
-        ))
-        .unwrap();
-    assert!(
-        r["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("apps")
-    );
-    for bad in [
-        json!({"name": "generate-image"}),
-        json!({"arguments": {}}),
-        json!("x"),
-    ] {
+    let r = s.handle(&req("tools/call", json!({"name": "craft_list_apps", "arguments": {}}))).unwrap();
+    assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("apps"));
+    for bad in [json!({"name": "generate-image"}), json!({"arguments": {}}), json!("x")] {
         let r = s.handle(&req("tools/call", bad.clone())).unwrap();
         assert!(r["error"].is_object(), "{bad}");
     }
@@ -109,7 +71,7 @@ fn malformed_envelopes_are_invalid_requests_and_run_nothing() {
         name: "PhotoCraft".into(),
         command: "/fake".into(),
         args: vec!["mcp".into()],
-            access: craft_ai_agents::AppAccess::Full,
+        access: craft_ai_agents::AppAccess::Full,
     };
     let hub = crate::apps::Hub::with_connector(
         vec![app],
@@ -120,34 +82,15 @@ fn malformed_envelopes_are_invalid_requests_and_run_nothing() {
         }),
     );
     let s = McpState::new().with_apps(Arc::new(hub));
-    let call =
-        json!({"name": "craft_call_tool", "arguments": {"app": "photocraft", "tool": "doc.new"}});
+    let call = json!({"name": "craft_call_tool", "arguments": {"app": "photocraft", "tool": "doc.new"}});
     for (request, echoed) in [
-        (
-            json!({"jsonrpc": "2.0", "id": [], "method": "ping"}),
-            Value::Null,
-        ),
-        (
-            json!({"jsonrpc": "2.0", "id": {"a": 1}, "method": "tools/call", "params": call}),
-            Value::Null,
-        ),
-        (
-            json!({"jsonrpc": "2.0", "id": null, "method": "tools/call", "params": call}),
-            Value::Null,
-        ),
-        (
-            json!({"jsonrpc": "2.0", "id": true, "method": "ping"}),
-            Value::Null,
-        ),
+        (json!({"jsonrpc": "2.0", "id": [], "method": "ping"}), Value::Null),
+        (json!({"jsonrpc": "2.0", "id": {"a": 1}, "method": "tools/call", "params": call}), Value::Null),
+        (json!({"jsonrpc": "2.0", "id": null, "method": "tools/call", "params": call}), Value::Null),
+        (json!({"jsonrpc": "2.0", "id": true, "method": "ping"}), Value::Null),
         (json!({"jsonrpc": "2.0", "id": 7}), json!(7)),
-        (
-            json!({"jsonrpc": "2.0", "id": "x", "method": 3}),
-            json!("x"),
-        ),
-        (
-            json!({"jsonrpc": "1.0", "id": [], "method": "ping"}),
-            Value::Null,
-        ),
+        (json!({"jsonrpc": "2.0", "id": "x", "method": 3}), json!("x")),
+        (json!({"jsonrpc": "1.0", "id": [], "method": "ping"}), Value::Null),
     ] {
         let r = s.handle(&request).unwrap();
         assert_eq!(r["error"]["code"], -32600, "{request}");
@@ -157,9 +100,7 @@ fn malformed_envelopes_are_invalid_requests_and_run_nothing() {
     assert_eq!(starts.load(Ordering::SeqCst), 0, "no tool ran");
     // Valid ids still work, strings and numbers alike.
     for id in [json!(1), json!("abc"), json!(2.5)] {
-        let r = s
-            .handle(&json!({"jsonrpc": "2.0", "id": id, "method": "ping"}))
-            .unwrap();
+        let r = s.handle(&json!({"jsonrpc": "2.0", "id": id, "method": "ping"})).unwrap();
         assert_eq!(r["id"], id);
         assert!(r["result"].is_object());
     }

@@ -42,9 +42,8 @@ impl McpState {
         let id = request.get("id").cloned();
         let echo = id.clone().filter(valid_id).unwrap_or(Value::Null);
         let method = request.get("method").and_then(Value::as_str);
-        let malformed = request.get("jsonrpc").and_then(Value::as_str) != Some("2.0")
-            || id.as_ref().is_some_and(|v| !valid_id(v))
-            || method.is_none();
+        let malformed =
+            request.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || id.as_ref().is_some_and(|v| !valid_id(v)) || method.is_none();
         if malformed {
             return Some(error_response(echo, -32600, "Invalid Request"));
         }
@@ -56,11 +55,7 @@ impl McpState {
             "tools/list" => Ok(self.tools_list()),
             "tools/call" => self.tools_call(request),
             _ => {
-                return Some(error_response(
-                    id,
-                    -32601,
-                    &format!("unknown method `{method}`"),
-                ));
+                return Some(error_response(id, -32601, &format!("unknown method `{method}`")));
             }
         };
         Some(match result {
@@ -70,31 +65,15 @@ impl McpState {
     }
 
     fn tools_list(&self) -> Value {
-        let tools = if self.apps.is_some() {
-            crate::apps::tools::definitions()
-        } else {
-            Vec::new()
-        };
+        let tools = if self.apps.is_some() { crate::apps::tools::definitions() } else { Vec::new() };
         json!({ "tools": tools })
     }
 
     fn tools_call(&self, request: &Value) -> Result<Value, String> {
-        let params = request
-            .get("params")
-            .filter(|p| p.is_object())
-            .ok_or("`params` must be an object")?;
-        let name = params
-            .get("name")
-            .and_then(Value::as_str)
-            .ok_or("`params.name` must be a string")?;
-        let args = params
-            .get("arguments")
-            .cloned()
-            .unwrap_or_else(|| Value::Object(Map::new()));
-        self.apps
-            .as_ref()
-            .and_then(|hub| crate::apps::tools::call(hub, name, &args))
-            .ok_or_else(|| format!("unknown tool `{name}`"))
+        let params = request.get("params").filter(|p| p.is_object()).ok_or("`params` must be an object")?;
+        let name = params.get("name").and_then(Value::as_str).ok_or("`params.name` must be a string")?;
+        let args = params.get("arguments").cloned().unwrap_or_else(|| Value::Object(Map::new()));
+        self.apps.as_ref().and_then(|hub| crate::apps::tools::call(hub, name, &args)).ok_or_else(|| format!("unknown tool `{name}`"))
     }
 }
 

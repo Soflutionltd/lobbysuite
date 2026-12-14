@@ -147,9 +147,7 @@ impl Hub {
         // Update access / command for apps that stay, and append newly allowed ones.
         for entry in found {
             if let Some(pos) = st.apps.iter().position(|a| a.id == entry.id) {
-                let changed = st.apps[pos].access != entry.access
-                    || st.apps[pos].command != entry.command
-                    || st.apps[pos].args != entry.args;
+                let changed = st.apps[pos].access != entry.access || st.apps[pos].command != entry.command || st.apps[pos].args != entry.args;
                 st.apps[pos] = entry;
                 if changed {
                     *lock(&st.slots[pos].tools) = None;
@@ -186,11 +184,7 @@ impl Hub {
     /// free (`None` while someone else holds it). After letting it go, stop the app's server if
     /// agents were turned off meanwhile and [`Self::check_switch`] left that to this holder.
     fn hold<R>(&self, slot: &Slot, wait: bool, f: impl FnOnce(&mut Option<Conn>) -> R) -> Option<R> {
-        let mut conn = if wait {
-            lock(&slot.conn)
-        } else {
-            try_lock(&slot.conn)?
-        };
+        let mut conn = if wait { lock(&slot.conn) } else { try_lock(&slot.conn)? };
         let out = f(&mut conn);
         drop(conn);
         // If someone else holds it now, they see the flag when they let go.
@@ -209,12 +203,7 @@ impl Hub {
     /// [`Self::with_reload`] is added.
     pub fn with_connector(apps: Vec<AppEntry>, notes: Vec<String>, connect: Box<Connector>) -> Self {
         let slots = apps.iter().map(|_| Arc::new(Slot::default())).collect();
-        Hub {
-            state: Mutex::new(State { apps, notes, slots }),
-            connect,
-            switch: Box::new(|| true),
-            reload: None,
-        }
+        Hub { state: Mutex::new(State { apps, notes, slots }), connect, switch: Box::new(|| true), reload: None }
     }
 
     fn index_locked(apps: &[AppEntry], app: &str) -> Result<usize, String> {
@@ -222,9 +211,7 @@ impl Hub {
         apps.iter().position(|a| a.id == id).ok_or_else(|| {
             let known: Vec<&str> = apps.iter().map(|a| a.id.as_str()).collect();
             if known.is_empty() {
-                format!(
-                    "no Craft app is available to agents (asked for `{app}`); allow an app in Lobby Suite › Settings › AI agents"
-                )
+                format!("no Craft app is available to agents (asked for `{app}`); allow an app in Lobby Suite › Settings › AI agents")
             } else {
                 format!("no app `{app}`; available: {}", known.join(", "))
             }
@@ -242,11 +229,7 @@ impl Hub {
     /// asked again once the connection is this caller's: a call that waited for the app while
     /// agents were turned off never starts. One that was running when they were turned off
     /// finishes, then the app's server is stopped.
-    fn with_conn<R>(
-        &self,
-        i: usize,
-        f: impl FnOnce(&mut Conn, &Arc<Vec<Value>>) -> Result<R, String>,
-    ) -> Result<R, String> {
+    fn with_conn<R>(&self, i: usize, f: impl FnOnce(&mut Conn, &Arc<Vec<Value>>) -> Result<R, String>) -> Result<R, String> {
         let (app, name, slot) = {
             let st = lock(&self.state);
             let Some(app) = st.apps.get(i).cloned() else {
@@ -403,10 +386,7 @@ impl Hub {
             lists.push((id.as_str(), tools.as_slice()));
         }
         let hits = search::find(query, lists, limit);
-        let hits: Vec<Value> = hits
-            .into_iter()
-            .map(|h| json!({"app": h.app, "tool": h.tool, "summary": h.summary}))
-            .collect();
+        let hits: Vec<Value> = hits.into_iter().map(|h| json!({"app": h.app, "tool": h.tool, "summary": h.summary})).collect();
         let empty = hits.is_empty();
         let mut out = json!({ "tools": hits });
         if empty {
@@ -415,10 +395,7 @@ impl Hub {
             let catalogs: Vec<String> = filtered
                 .iter()
                 .flat_map(|(a, t)| {
-                    t.iter()
-                        .filter_map(|x| x.get("name").and_then(Value::as_str))
-                        .filter(|n| n.contains("command"))
-                        .map(move |n| format!("{a}/{n}"))
+                    t.iter().filter_map(|x| x.get("name").and_then(Value::as_str)).filter(|n| n.contains("command")).map(move |n| format!("{a}/{n}"))
                 })
                 .take(search::MAX_LIMIT)
                 .collect();
@@ -449,9 +426,7 @@ impl Hub {
             return Err(format!("{app} has no tool `{tool}`; use {FIND_TOOLS} to look for one"));
         };
         if !access.allows_tool(def) {
-            return Err(format!(
-                "{app}/{tool} is not allowed under this app's access in Lobby Suite › Settings › AI agents"
-            ));
+            return Err(format!("{app}/{tool} is not allowed under this app's access in Lobby Suite › Settings › AI agents"));
         }
         Ok(def.clone())
     }
@@ -469,9 +444,7 @@ impl Hub {
                 return Err(format!("{app} has no tool `{tool}`; use {FIND_TOOLS} to look for one"));
             };
             if !access.allows_tool(def) {
-                return Err(format!(
-                    "{app}/{tool} is not allowed under this app's access in Lobby Suite › Settings › AI agents"
-                ));
+                return Err(format!("{app}/{tool} is not allowed under this app's access in Lobby Suite › Settings › AI agents"));
             }
             Ok(())
         };

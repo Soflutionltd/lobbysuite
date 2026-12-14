@@ -2380,7 +2380,8 @@ fn a_pinned_table_row_keeps_its_buttons_in_line() {
         let row = menu.y_range();
         h.query_all_by_label("Open").map(|n| n.rect()).find(|r| row.contains(r.center().y)).expect("an Open button in the row")
     };
-    let (pinned_menu, other_menu) = (h.get_by_label("More actions for PhotoLight Lobby").rect(), h.get_by_label("More actions for Word Lobby").rect());
+    let (pinned_menu, other_menu) =
+        (h.get_by_label("More actions for PhotoLight Lobby").rect(), h.get_by_label("More actions for Word Lobby").rect());
     let (pinned_open, other_open) = (open_in_row(pinned_menu), open_in_row(other_menu));
     assert!(grip.right() <= pinned_open.left(), "grip {grip:?} leads the row's Open {pinned_open:?}");
     assert!((pinned_open.width() - other_open.width()).abs() < 0.5, "pinned {pinned_open:?} vs unpinned {other_open:?}");
@@ -3382,20 +3383,13 @@ fn auto_update_defers_silently_when_app_is_running() {
     let initial_installs = sent.borrow().iter().filter(|c| matches!(c, Command::Install { app } if app == "photocraft")).count();
     assert_eq!(initial_installs, 1, "first auto-update pass should queue photocraft once");
 
-    extra.borrow_mut().push(Event::JobFinished {
-        app: "photocraft".into(),
-        result: Err("PhotoCraft is running. Quit it, then try again.".into()),
-    });
+    extra.borrow_mut().push(Event::JobFinished { app: "photocraft".into(), result: Err("PhotoCraft is running. Quit it, then try again.".into()) });
     h.run_steps(3);
     assert!(
         h.query_by_label_contains("Quit it, then try again").is_none(),
         "an automatic background update must not spam an error toast while the user works"
     );
-    assert_eq!(
-        h.state().as_ref().unwrap().deferred_update_count(),
-        1,
-        "photocraft should be queued for silent retry once closed"
-    );
+    assert_eq!(h.state().as_ref().unwrap().deferred_update_count(), 1, "photocraft should be queued for silent retry once closed");
 
     // Advance the UI clock past the 60s silent retry delay and verify Lobby Suite retries cleanly.
     let next_time = h.ctx.input(|i| i.time) + 65.0;
